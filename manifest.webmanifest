@@ -1,16 +1,1 @@
-{
-  "name": "Store Parcel Manager",
-  "short_name": "Parcels",
-  "start_url": "./",
-  "display": "standalone",
-  "background_color": "#f3f6fa",
-  "theme_color": "#10243a",
-  "icons": [
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
-  ]
-}
+{"name":"Bedmond Premier Store Parcel Desk","short_name":"Parcel Desk","start_url":"./","display":"standalone","background_color":"#f4f7fc","theme_color":"#101d35","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
