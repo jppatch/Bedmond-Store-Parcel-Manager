@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10243a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Store Parcel Manager</title>
+<style>
+:root{--navy:#10243a;--blue:#2463eb;--bg:#f3f6fa;--line:#e2e8f0;--muted:#64748b;--green:#15803d;--red:#b91c1c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#152235}
+header{background:var(--navy);color:white;padding:20px 16px 18px;position:sticky;top:0;z-index:5}header h1{margin:0;font-size:21px}header p{margin:5px 0 0;color:#cbd5e1;font-size:13px}
+main{max-width:850px;margin:auto;padding:16px 14px 40px}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px;box-shadow:0 2px 8px #0f172a08}
+h2{font-size:17px;margin:0 0 12px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:14px}.stat{background:white;border:1px solid var(--line);border-radius:13px;padding:12px}.stat b{display:block;font-size:24px}.stat span{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button{flex:1}.btn,button{border:0;border-radius:10px;padding:11px 13px;background:var(--blue);color:white;font-weight:650;font-size:14px;cursor:pointer}.btn.secondary,button.secondary{background:#eaf0ff;color:#1d4ed8}.btn.dark{background:var(--navy)}button:disabled{opacity:.5}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:inherit;min-height:44px}input:focus,select:focus{outline:2px solid #93c5fd;border-color:#3b82f6}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.actions button{flex:1}.muted{color:var(--muted);font-size:13px}.parcel{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:9px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start}.parcel strong{display:block;overflow-wrap:anywhere}.tag{display:inline-block;border-radius:99px;padding:4px 8px;font-size:11px;font-weight:700;background:#fff7ed;color:#9a3412;margin-top:5px}.tag.done{background:#dcfce7;color:#166534}.hidden{display:none!important}.notice{padding:10px 12px;background:#eff6ff;color:#1e40af;border-radius:10px;font-size:13px;margin-bottom:12px}.error{background:#fef2f2;color:#991b1b}.success{background:#f0fdf4;color:#166534}#reader{width:100%;overflow:hidden;border-radius:12px}#reader video{border-radius:12px}.small{font-size:12px}.right{white-space:nowrap}.danger{background:#fee2e2;color:#991b1b}.footer{font-size:12px;color:var(--muted);text-align:center;padding:10px}
+@media(max-width:520px){.grid2{grid-template-columns:1fr}.stats{gap:6px}.stat{padding:10px}.stat b{font-size:21px}.parcel{flex-direction:column}.parcel .actions{width:100%}}
+</style>
+</head>
+<body>
+<header><h1>📦 Store Parcel Manager</h1><p>Receive, find and hand over customer parcels</p></header>
+<main>
+<div id="configNotice" class="notice">Setup required: add your Supabase project URL and anon key in <b>app-config.js</b>. Follow SETUP.md.</div>
+<div id="message" class="notice hidden"></div>
+<section id="authCard" class="card">
+<h2>Staff sign in</h2><p class="muted">Use the staff email and password created in your Supabase dashboard.</p>
+<label>Email</label><input id="email" type="email" autocomplete="username" placeholder="staff@yourstore.co.uk">
+<label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password">
+<div class="actions"><button id="loginBtn">Sign in</button><button id="logoutBtn" class="secondary hidden">Sign out</button></div>
+<p class="muted small">For security, staff accounts should be created by the store owner. Public sign-up is not provided.</p>
+</section>
+<div id="app" class="hidden">
+<div class="stats">
+<div class="stat"><b id="totalCount">0</b><span>All parcels</span></div>
+<div class="stat"><b id="pendingCount">0</b><span>Awaiting collection</span></div>
+<div class="stat"><b id="collectedCount">0</b><span>Collected</span></div>
+</div>
+<div class="tabs"><button id="addTab">＋ Receive parcel</button><button id="findTab" class="secondary">⌕ Find parcel</button></div>
+<section id="addPanel" class="card">
+<h2>Receive a parcel</h2>
+<div class="actions"><button id="scanBtn" class="dark">▣ Scan barcode / QR</button><button id="stopScanBtn" class="secondary hidden">Stop camera</button></div>
+<div id="readerWrap" class="hidden" style="margin-top:12px"><div id="reader"></div><p class="muted small">Allow camera access. Hold the parcel label steady inside the frame.</p></div>
+<label>Tracking / barcode number *</label><input id="tracking" autocomplete="off" placeholder="Scan or type tracking number">
+<div class="grid2">
+<div><label>Customer name *</label><input id="customer" autocomplete="off" placeholder="Customer name"></div>
+<div><label>Customer phone (optional)</label><input id="phone" inputmode="tel" placeholder="Phone number"></div>
+</div>
+<div class="grid2">
+<div><label>Courier</label><select id="courier"><option>Evri</option><option>Royal Mail</option><option>DPD</option><option>Amazon</option><option>DHL</option><option>UPS</option><option>Other</option></select></div>
+<div><label>Date received</label><input id="received" type="date"></div>
+</div>
+<label>Notes (optional)</label><input id="notes" placeholder="e.g. large box, fragile">
+<div class="actions"><button id="saveBtn">Save parcel</button><button id="clearBtn" class="secondary">Clear form</button></div>
+</section>
+<section id="findPanel" class="card hidden">
+<h2>Find a parcel</h2>
+<input id="search" placeholder="Search name, phone or tracking number…" autocomplete="off">
+<div class="grid2">
+<div><label>Status</label><select id="statusFilter"><option value="pending">Awaiting collection</option><option value="collected">Collected</option><option value="all">All parcels</option></select></div>
+<div><label>Courier</label><select id="courierFilter"><option value="all">All couriers</option><option>Evri</option><option>Royal Mail</option><option>DPD</option><option>Amazon</option><option>DHL</option><option>UPS</option><option>Other</option></select></div>
+</div>
+<div id="results" aria-live="polite"></div>
+<div class="actions"><button id="exportBtn" class="secondary">Export CSV</button><button id="refreshBtn" class="secondary">Refresh</button></div>
+</section>
+</div>
+<p class="footer">Store Parcel Manager · Private staff access · Back up your records regularly</p>
+</main>
+<script src="app-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const config=window.PARCEL_CONFIG||{};
+let sb=null,scanner=null,allParcels=[],activePanel='add';
+function say(text,type=''){const m=$('message');m.textContent=text;m.className='notice '+type;}
+function hideMessage(){$('message').classList.add('hidden')}
+function today(){return new Date().toISOString().slice(0,10)}
+$('received').value=today();
+function configured(){return config.url&&config.anonKey&&!config.url.includes('YOUR_')&&!config.anonKey.includes('YOUR_')}
+if(configured()&&window.supabase){sb=window.supabase.createClient(config.url,config.anonKey);$('configNotice').classList.add('hidden')}
+else {$('loginBtn').disabled=true;say('Add your Supabase URL and anon key to app-config.js, then reload. See SETUP.md.','error')}
+async function sessionChanged(){if(!sb)return;const {data:{session}}=await sb.auth.getSession();setLoggedIn(!!session);if(session)await loadParcels()}
+function setLoggedIn(on){$('app').classList.toggle('hidden',!on);$('logoutBtn').classList.toggle('hidden',!on);$('loginBtn').classList.toggle('hidden',on);$('email').disabled=on;$('password').disabled=on}
+$('loginBtn').onclick=async()=>{hideMessage();const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)say(error.message,'error');else{setLoggedIn(true);await loadParcels();say('Signed in successfully.','success')}}
+$('logoutBtn').onclick=async()=>{await sb.auth.signOut();setLoggedIn(false);say('Signed out.')}
+if(sb){sb.auth.onAuthStateChange((_event,session)=>setLoggedIn(!!session));sessionChanged()}
+$('addTab').onclick=()=>showPanel('add');$('findTab').onclick=()=>showPanel('find');
+function showPanel(which){activePanel=which;$('addPanel').classList.toggle('hidden',which!=='add');$('findPanel').classList.toggle('hidden',which!=='find');$('addTab').className=which==='add'?'':'secondary';$('findTab').className=which==='find'?'':'secondary';if(which==='find')renderResults()}
+function clearForm(){['tracking','customer','phone','notes'].forEach(id=>$(id).value='');$('courier').value='Evri';$('received').value=today()}
+$('clearBtn').onclick=clearForm;
+$('saveBtn').onclick=async()=>{hideMessage();const tracking=$('tracking').value.trim(),customer=$('customer').value.trim();if(!tracking||!customer){say('Tracking number and customer name are required.','error');return}
+if(!sb)return;const duplicate=allParcels.find(p=>p.tracking_number.toLowerCase()===tracking.toLowerCase());if(duplicate){say('This tracking number already exists. Search for the existing parcel instead.','error');return}
+$('saveBtn').disabled=true;
+const row={tracking_number:tracking,customer_name:customer,phone:$('phone').value.trim()||null,courier:$('courier').value,received_date:$('received').value||today(),notes:$('notes').value.trim()||null,status:'pending'};
+const {error}=await sb.from('parcels').insert(row);$('saveBtn').disabled=false;
+if(error){say(error.message,'error');return}clearForm();await loadParcels();say('Parcel saved.','success');};
+async function loadParcels(){if(!sb)return;const {data,error}=await sb.from('parcels').select('*').order('created_at',{ascending:false}).limit(5000);if(error){say('Could not load parcels: '+error.message,'error');return}allParcels=data||[];updateStats();renderResults()}
+function updateStats(){$('totalCount').textContent=allParcels.length;$('pendingCount').textContent=allParcels.filter(p=>p.status==='pending').length;$('collectedCount').textContent=allParcels.filter(p=>p.status==='collected').length}
+['search','statusFilter','courierFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',renderResults));
+function renderResults(){if(!$('results'))return;const q=($('search').value||'').toLowerCase().trim(),status=$('statusFilter').value,courier=$('courierFilter').value;
+const list=allParcels.filter(p=>(status==='all'||p.status===status)&&(courier==='all'||p.courier===courier)&&(!q||[p.tracking_number,p.customer_name,p.phone,p.courier].some(v=>(v||'').toLowerCase().includes(q))));
+$('results').innerHTML='';if(!list.length){$('results').innerHTML='<p class="muted">No matching parcels found.</p>';return}
+list.slice(0,200).forEach(p=>{const el=document.createElement('div');el.className='parcel';const left=document.createElement('div');const name=document.createElement('strong');name.textContent=p.customer_name;const details=document.createElement('div');details.className='muted small';details.textContent=[p.tracking_number,p.courier,p.phone,p.received_date].filter(Boolean).join(' · ');const note=document.createElement('div');note.className='muted small';note.textContent=p.notes||'';const tag=document.createElement('span');tag.className='tag '+(p.status==='collected'?'done':'');tag.textContent=p.status==='collected'?'COLLECTED':'AWAITING COLLECTION';left.append(name,details,note,tag);const actions=document.createElement('div');actions.className='actions';if(p.status==='pending'){const b=document.createElement('button');b.textContent='Mark collected';b.onclick=()=>markCollected(p.id);actions.append(b)}else{const b=document.createElement('button');b.textContent='Undo';b.className='secondary';b.onclick=()=>undoCollected(p.id);actions.append(b)}el.append(left,actions);$('results').append(el)});
+if(list.length>200){const more=document.createElement('p');more.className='muted';more.textContent='Showing first 200 results. Refine your search.';$('results').append(more)}}
+async function markCollected(id){if(!confirm('Confirm this parcel has been handed to the customer?'))return;const {error}=await sb.from('parcels').update({status:'collected',collected_at:new Date().toISOString()}).eq('id',id);if(error)say(error.message,'error');else{await loadParcels();say('Parcel marked as collected.','success')}}
+async function undoCollected(id){if(!confirm('Return this parcel to awaiting collection?'))return;const {error}=await sb.from('parcels').update({status:'pending',collected_at:null}).eq('id',id);if(error)say(error.message,'error');else await loadParcels()}
+$('refreshBtn').onclick=loadParcels;
+$('exportBtn').onclick=()=>{const rows=[['Tracking number','Customer name','Phone','Courier','Received date','Status','Collected at','Notes'],...allParcels.map(p=>[p.tracking_number,p.customer_name,p.phone||'',p.courier,p.received_date,p.status,p.collected_at||'',p.notes||''])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='store-parcels-'+today()+'.csv';a.click();URL.revokeObjectURL(url)};
+$('scanBtn').onclick=async()=>{if(!window.Html5Qrcode){say('Scanner library did not load. Check your internet connection.','error');return}$('readerWrap').classList.remove('hidden');$('scanBtn').classList.add('hidden');$('stopScanBtn').classList.remove('hidden');scanner=new Html5Qrcode('reader');try{await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:260,height:150},aspectRatio:1.6},async decoded=>{$('tracking').value=decoded;say('Scanned: '+decoded,'success');await stopScanner()})}catch(e){say('Could not start camera. Allow camera access and use the app over HTTPS. '+e,'error');await stopScanner()}}
+async function stopScanner(){if(scanner){try{if(scanner.isScanning)await scanner.stop();await scanner.clear()}catch(e){}scanner=null}$('readerWrap').classList.add('hidden');$('scanBtn').classList.remove('hidden');$('stopScanBtn').classList.add('hidden')}
+$('stopScanBtn').onclick=stopScanner;
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
